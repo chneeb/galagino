@@ -60,10 +60,14 @@ The working tree carries **uncommitted local config** — do not "clean these up
 Input is nunchuck-style I2C only in this config; `BTN_START_PIN 0` is the boot button and
 there is no separate coin button (start doubles as coin).
 
-## Ports under consideration (`plans/`)
+## Raspberry Pi Pico 2 (RP2350) ports
 
-Two plans exist. **`galagino_picocalc/`** holds the start of the PicoCalc port: a Pac-Man-only
-pico-sdk build that compiles the unchanged `../galagino` emulation sources. See its README for
+Three ports, all six machines, all built from the unchanged `../galagino` emulation sources:
+`galagino_picocalc/` (PicoCalc, works), `galagino_pizero/` (RP2350-PiZero DVI, works on a monitor)
+and `galagino_dvi/` (HSTX DVI board / Olimex RP2040-PICO-PC, works on the Olimex). Plans in `plans/`.
+
+**`galagino_picocalc/`** is the PicoCalc port: a pico-sdk build that compiles the unchanged
+`../galagino` emulation sources. See its README for
 build, flash and keys. Board-independent code (menu, rendering, sound, input logic, ESP32 stand-ins,
 machine selection) lives in **`galagino_pico_common/`** and is shared by both RP2350 ports; each
 board supplies `platform_buttons()` and `platform_audio_set_rate()`. **`galagino_pizero/`** is the
@@ -175,9 +179,9 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
   `tinyagi_dvi_rp2040` target runs on RP2040 hardware. That answers the open question the
   shelving was waiting on.
 
-**Status: shelved.** For DVI on a TV, the RP2040-PiZero is the only board that works without a
-hardware mod, which limits a DVI port to roughly Pac-Man. For all six games, the PicoCalc plan
-(`plans/rp2350-port.md`) is the way forward.
+**Status:** the RP2040-PiZero DVI plan stays shelved (roughly Pac-Man only). For DVI on a TV with all
+six games, use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
+the PicoCalc port covers the handheld case.
 
 ## Conventions
 

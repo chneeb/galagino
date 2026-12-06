@@ -18,6 +18,21 @@ I recommend you check the following versions as well:
   * [Another Galagino](https://github.com/galagino/galagino) adding new games and support for more display types
   * ... and various other great ports and contributions ...
 
+## Raspberry Pi Pico 2 (RP2350) ports in this fork
+
+This fork adds pico-sdk ports that build the unchanged emulation code from `galagino/` and run all
+six machines on a Pico 2:
+
+| Folder | Board | Video | Input | Status |
+|---|---|---|---|---|
+| [`galagino_picocalc`](galagino_picocalc) | ClockworkPi PicoCalc | built-in 320×320 panel | built-in keyboard | works, 60 Hz with sound; uf2loader supported |
+| [`galagino_pizero`](galagino_pizero) | Waveshare RP2350-PiZero | DVI/HDMI (PIO), 640×480 | USB pad/keyboard, NES Mini pad (untested) | works on a monitor; the board lacks 5 V on HDMI for TVs |
+| [`galagino_dvi`](galagino_dvi) | Pico 2 on the Olimex RP2040-PICO-PC, or a Pico 2 DVI board | DVI/HDMI (HSTX), 640×480 | USB pad/keyboard | works well on the Olimex; DVI board build untried |
+
+Shared code (menu, rendering, sound, USB input) is in [`galagino_pico_common`](galagino_pico_common).
+ROM headers are generated as for the ESP32 build (`romconv/conv.sh`). Each folder's README covers
+build and flashing.
+
 ## Original Galagino from 2023
 
 ![Pac-Man screenshot](images/pacman.gif)

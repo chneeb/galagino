@@ -2,7 +2,8 @@
 
 **Target:** ClockworkPi PicoCalc with its Pico 2 module (RP2350, 2× Cortex-M33, 520 KB SRAM, 4 MB flash)
 **Display:** built-in 320×320 SPI IPS panel (ST7796-family command set), driven over PIO
-**Status:** Planned, not started. Retargeted from a generic Pico 2 + ILI9341 to the PicoCalc on
+**Status:** Done (2026-09-25): `galagino_picocalc/` runs all six machines at 60 Hz with sound.
+The HSTX DVI follow-up is `galagino_dvi/` (2026-12-06). Retargeted from a generic Pico 2 + ILI9341 to the PicoCalc on
 2026-09-25. Display facts come from `~/Source/shapones/samples/v3/`, which runs NES at up to
 60 fps on the same PicoCalc.
 

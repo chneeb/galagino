@@ -3,7 +3,8 @@
 **Target board:** Waveshare RP2040-PiZero (RP2040, 264 KB SRAM, 16 MB flash, HDMI/DVI connector)
 **Video/audio library:** `pico_lib/dvi` (libdvi fork) from `~/Source/pico-infonesPlus`
 **SDK:** `~/Source/pico-sdk`
-**Status:** Planned — read the feasibility verdict before committing to hardware
+**Status:** Shelved (RP2040 limits it to roughly Pac-Man). DVI with all six games is done instead on
+RP2350: `galagino_pizero/` (PIO DVI) and `galagino_dvi/` (HSTX, DVI board / Olimex RP2040-PICO-PC).
 
 ---
 
