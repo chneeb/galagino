@@ -25,7 +25,7 @@ six machines on a Pico 2:
 
 | Folder | Board | Video | Input | Status |
 |---|---|---|---|---|
-| [`galagino_picocalc`](galagino_picocalc) | ClockworkPi PicoCalc | built-in 320×320 panel | built-in keyboard | works, 60 Hz with sound; uf2loader supported |
+| [`galagino_picocalc`](galagino_picocalc) | ClockworkPi PicoCalc | built-in 320×320 panel | built-in keyboard | works, 60 Hz with sound; uf2loader exit (untested) |
 | [`galagino_pizero`](galagino_pizero) | Waveshare RP2350-PiZero | DVI/HDMI (PIO), 640×480 | USB pad/keyboard, NES Mini pad (untested) | works on a monitor; the board lacks 5 V on HDMI for TVs |
 | [`galagino_dvi`](galagino_dvi) | Pico 2 on the Olimex RP2040-PICO-PC, or a Pico 2 DVI board | DVI/HDMI (HSTX), 640×480 | USB pad/keyboard | works well on the Olimex; DVI board build untried |
 
