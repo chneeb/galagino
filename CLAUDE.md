@@ -104,6 +104,8 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
   This is the preferred target.
 - `plans/rp2040-pizero-dvi-port.md` — Waveshare RP2040-PiZero with DVI/HDMI, reusing
   `pico_lib` from `~/Source/pico-infonesPlus`
+- `plans/invaders-arkanoid.md` — assessment (not started) of adding Space Invaders (small: 8080 on
+  the Z80 core, bitmap video, sound samples missing) or Arkanoid (68705 MCU; bootleg set avoids it)
 
 **Findings worth not re-deriving:**
 
