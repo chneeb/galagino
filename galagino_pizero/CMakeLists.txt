@@ -38,9 +38,9 @@ set_source_files_properties(${GALAGINO}/emulation.c PROPERTIES
 add_executable(galagino_pizero
     main.cpp
     pad.c
-    usb_input.c
     ram_wrappers.c
-    hidparser/hidparser.c
+    ${COMMON}/usb_host/usb_input.c
+    ${COMMON}/usb_host/hidparser/hidparser.c
     ${COMMON}/galagino_core.c
     ${GALAGINO}/Z80.c
     ${GALAGINO}/i8048.c
@@ -50,6 +50,7 @@ add_executable(galagino_pizero
 target_include_directories(galagino_pizero PRIVATE
     ${CMAKE_CURRENT_LIST_DIR}
     ${COMMON}
+    ${COMMON}/usb_host   # tusb_config.h: not on the PicoCalc's path (its USB is a stdio device)
     ${GALAGINO}
     ${CMAKE_CURRENT_LIST_DIR}/pico_lib
 )

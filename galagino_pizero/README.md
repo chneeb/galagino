@@ -8,13 +8,12 @@ emulation code from `../galagino` and the board-independent menu, rendering and 
 |---|---|
 | `main.cpp` | Core 1: DVI scanout. Core 0: emulation, drawing, pacing, HDMI audio, stats |
 | `pad.c` | NES Classic Mini controller over I2C1 (SDA GP2, SCL GP3), 3.3 V |
-| `usb_input.c` | USB gamepads/keyboards on the native USB-C port (TinyUSB host) |
-| `tusb_config.h` | TinyUSB host configuration |
-| `hidparser/` | LUFA-derived HID report descriptor parser, from msx2pico |
 | `ram_wrappers.c` | RAM copies of `memset`, `memcpy`, `interp_save/restore`, linked in via `--wrap` so core 1 never runs flash code |
-| `font_8x8.h` | 8×8 font for the on-screen diagnostics (pico-infonesPlus, via msx2pico) |
 | `pizero_config.h` | Force-included build config. Defines `_CONFIG_H_` so the CYD `config.h` is skipped |
 | `pico_lib/` | fhoedemakers/pico_lib DVI driver (MIT), vendored and patched, see below |
+
+USB input (`usb_input.c`, `tusb_config.h`, `hidparser/`) lives in `../galagino_pico_common/usb_host`
+and the overlay font (`font_8x8.h`) in `../galagino_pico_common`, shared with `../galagino_dvi`.
 
 ## Hardware results (2026-09-26)
 

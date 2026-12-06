@@ -18,6 +18,7 @@
 #include "pico/sem.h"
 #include "hardware/vreg.h"
 #include "hardware/clocks.h"
+#include "hardware/watchdog.h"
 
 #include "Z80.h"      // also pulls in config.h (ours) and emulation.h
 #include "galagino_core.h"
@@ -208,6 +209,43 @@ static void print_stats(void) {
   emu_us_sum = emu_us_max = emu_frames = 0;
 }
 
+/* ------------------------------- uf2loader ------------------------------ */
+
+#ifndef SINGLE_MACHINE
+// uf2loader (github.com/pelrun/uf2loader) takes a boot command from the
+// watchdog scratch registers: magic in scratch[0], mode in scratch[1],
+// argument in scratch[2]; mode 1 starts its SD card menu. Without uf2loader
+// nothing reads them and the reboot restarts Galagino. (As PicoGameDos and
+// pico-commander.)
+#define UF2LOADER_MAGIC    0xe98cc638u
+#define UF2LOADER_BOOT_SD  1u
+
+static void exit_to_uf2loader(void) {
+  printf("exit: to uf2loader\n");
+  sleep_ms(20);
+  watchdog_hw->scratch[1] = UF2LOADER_BOOT_SD;
+  watchdog_hw->scratch[2] = 0;
+  watchdog_hw->scratch[0] = UF2LOADER_MAGIC;
+  watchdog_reboot(0, 0, 0);   // pc = 0 leaves scratch[0..3] untouched
+  while(1) tight_loop_contents();
+}
+
+// Esc in the game menu. Holding Esc in a game reboots into the menu, so a
+// new press is needed: Esc must first be seen up in the menu for half a
+// second.
+static void menu_exit_check(void) {
+  static int up_frames = 0;
+  if(machine != MCH_MENU) {
+    up_frames = 0;
+    return;
+  }
+  if(!(kbd_buttons() & BUTTON_EXTRA)) {
+    if(up_frames < 30) up_frames++;
+  } else if(up_frames >= 30)
+    exit_to_uf2loader();
+}
+#endif
+
 /* --------------------------------- main --------------------------------- */
 
 int main(void) {
@@ -246,5 +284,8 @@ int main(void) {
   while(1) {
     update_screen();
     print_stats();
+#ifndef SINGLE_MACHINE
+    menu_exit_check();
+#endif
   }
 }

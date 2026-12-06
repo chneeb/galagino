@@ -22,7 +22,9 @@ PICO_SDK_PATH=~/Source/pico-sdk cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=
 ninja -C build
 ```
 
-Flash `build/galagino_picocalc.uf2` with BOOTSEL, or with `picotool load -f build/galagino_picocalc.uf2`.
+Flash `build/galagino_picocalc.uf2` with BOOTSEL, or with `picotool load -f build/galagino_picocalc.uf2`,
+or put it into [uf2loader](https://github.com/pelrun/uf2loader)'s `pico2-apps/` folder on the SD card
+(not yet tried; PicoGameDos and pico-scumm run that way). Esc in the game menu returns to uf2loader.
 
 ## Keys
 
@@ -33,6 +35,7 @@ Flash `build/galagino_picocalc.uf2` with BOOTSEL, or with `picotool load -f buil
 | `1` or Enter | Start |
 | Space | Fire; also selects a game in the menu |
 | Esc (hold 1 s) | Back to the menu (reboots, like upstream) |
+| Esc in the menu | Back to the uf2loader menu (without uf2loader: restarts Galagino) |
 
 After 20 s idle in the menu, a random game starts (upstream's master attract
 mode). Pressing any key in the menu stops that.

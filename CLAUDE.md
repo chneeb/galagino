@@ -84,6 +84,18 @@ runs on hardware. **All six machines verified at 60 Hz with sound** (2026-09-25)
 the Namco wavetable pick is a real if/else chain, and the DK audio read pointer only advances
 when a buffer is queued.
 
+**`galagino_dvi/`** (2026-12-06; **works well on the Olimex**, DVI board build untried) is the HSTX port for a Pico 2 on the
+**DVI board** (`-DGALAGINO_BOARD=dvi`) or the **Olimex RP2040-PICO-PC** (`-DGALAGINO_BOARD=olimex`,
+D1/D2 swapped), the boards pico-scumm and PicoGameDos run on. `lcd.c`/`hdmi.c` come from PicoGameDos'
+`boards/dvi` (480 separate lines via a per-line callback, RGB555, audio ring at 44.1 kHz instead of
+doubled 22 kHz); layouts, overlay and core split follow `galagino_pizero`; 288 MHz at 1.20 V by
+default, 384 MHz / 1.35 V as PicoGameDos. USB input (`usb_input.c`, `hidparser/`, `tusb_config.h`)
+moved to `galagino_pico_common/usb_host/` (a subfolder: the host `tusb_config.h` on the PicoCalc's
+include path breaks its USB stdio), `font_8x8.h` to `galagino_pico_common/`. uf2loader: only the PicoCalc build supports it
+(Esc in the menu exits to it, via the watchdog scratch handshake); the DVI boards flash directly.
+ROM sets and `Z80-081707.zip` are in `~/Downloads/mame/` (MAME zips): unzip with `-j` into `roms/`,
+then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
+
 - `plans/rp2350-port.md` — **ClockworkPi PicoCalc** (Pico 2 / RP2350, built-in 320×320 SPI panel).
   This is the preferred target.
 - `plans/rp2040-pizero-dvi-port.md` — Waveshare RP2040-PiZero with DVI/HDMI, reusing
