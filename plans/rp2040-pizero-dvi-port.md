@@ -3,7 +3,7 @@
 **Target board:** Waveshare RP2040-PiZero (RP2040, 264 KB SRAM, 16 MB flash, HDMI/DVI connector)
 **Video/audio library:** ~~`pico_lib/dvi`~~ a new PIO driver after PicoGameDos' `boards/pizero/lcd.c` (see the reassessment)
 **SDK:** `~/Source/pico-sdk`
-**Status (2026-12-13):** restarted on branch `rp2040-pizero`. The original verdict below (sections 0–11,
+**Status (2026-12-13):** restarted on branch `rp2040-pizero`; the PIO DVI driver works at 252–384 MHz. The original verdict below (sections 0–11,
 "Pac-Man only") is superseded by the reassessment and benchmark that follow; its RAM, audio and
 build notes still apply where they don't conflict.
 
@@ -66,10 +66,33 @@ DK and 1942 flag `game_started` on their first frame, hence the warm-up.
   `galagino_pico_common/` so the RP2350-PiZero could move to it later (not planned now).
 - **Input:** native USB port as TinyUSB host (own 48 MHz PLL; independent of clk_sys), plus the
   I2C NES pad. VBUS on the RP2040-PiZero's native port untested.
-- **Next steps:** (1) the driver alone with a test picture and HDMI audio on the RP2040-PiZero at
-  252, then 315/360, measuring core 1 load and late rows; (2) Pac-Man end to end; (3) the other
-  five, ROM-to-SRAM copy only if needed.
+- **Next steps:** ~~(1) the driver alone with a test picture and HDMI audio~~ done, see below;
+  (2) Pac-Man end to end; (3) the other five, ROM-to-SRAM copy only if needed.
 
+### Driver bring-up (2026-12-13, `galagino_rp2040_pizero/dvitest`)
+
+`galagino_pico_common/pio_dvi/` (`pio_dvi.c`, `pio_dvi_enc.S`, `hdmi.c`, `tmds.pio`) on the
+RP2040-PiZero (D0 26, D1 24, D2 22, CLK 28, as uf2loader's `boards/pizero.h`). dvitest shows a
+224×288 8-bit test picture in WIDE (448×432, every source row on 1 or 2 lines) plus a 440 Hz tone
+as HDMI audio at 44.1 kHz; core 0 draws the next frame into a second buffer. **All four clocks
+show a correct picture with sound on the user's HDMI monitor.** No late rows, missed audio
+packets, stream restarts or audio underruns at any clock.
+
+| clk_sys | pixel clock, line | fps | core 1 busy | row IRQ max |
+|---|---|---|---|---|
+| 252 MHz, 1.20 V | 25.2 MHz, 800 (VIC 1) | 60.00 | 65% | 29 µs |
+| 315 MHz, 1.30 V | 31.5 MHz, 1000 | 60.00 | 49% | 14 µs |
+| 360 MHz, 1.30 V | 36.0 MHz, 1144 | 59.94 | 43% | 13 µs |
+| 384 MHz, 1.30 V | 38.4 MHz, 1220 | 59.95 | 40% | 12 µs |
+
+At 252 the 2 s budget splits into DMA line IRQ ~16% (5.2 µs a line), packet IRQ ~16% and row
+encoding ~33% (19 µs a row). The row encoder is Thumb-1 asm (`ldm` of a 16-byte entry holding the
+three lanes' TMDS pairs): GCC's C loop took ~44 µs a row and overloaded core 1. The estimated
+15–20% was for the RP2350 and assumed cheaper IRQs. At 360 that leaves ~57% of core 1 (~9.5 ms a
+frame) for drawing plus conversion. Digdug needs ~9–10 ms, so it's tight. The DMA line IRQ and
+packet IRQ are the next things to optimize if needed (e.g. precomputed block lists).
+dvitest is built once per power-on mode (`dvitest`, `dvitest_315`, `_360`, `_384`); console keys
+1–4 switch until the next power cycle.
 ---
 
 ## 0. Verdict first

@@ -1,0 +1,26 @@
+; Galagino (from PicoGameDos, same author, MIT) - PIO DVI: one TMDS lane, a bit per system clock, as
+; PicoDVI's serialiser (Luke Wren, BSD-3-Clause; pico_lib's copy is MIT):
+; each bit jumps to one of the two instructions, whose side-set drives the
+; pair (+ pin, - pin). Must sit at offset 0. Two 10-bit symbols per FIFO word,
+; the first in bits 0-9, least significant bit first (autopull at 20).
+
+.program tmds
+.side_set 2
+.origin 0
+    out pc, 1    side 0b10   ; a 0: + low, - high
+    out pc, 1    side 0b01   ; a 1: + high, - low
+
+% c-sdk {
+static inline void tmds_program_init(PIO pio, uint sm, uint offset, uint pin_p) {
+    pio_sm_set_pins_with_mask64(pio, sm, 2ull << pin_p, 3ull << pin_p);
+    pio_sm_set_pindirs_with_mask64(pio, sm, 3ull << pin_p, 3ull << pin_p);
+    pio_gpio_init(pio, pin_p);
+    pio_gpio_init(pio, pin_p + 1);
+    pio_sm_config c = tmds_program_get_default_config(offset);
+    sm_config_set_sideset_pins(&c, pin_p);
+    sm_config_set_out_shift(&c, true, true, 20);
+    sm_config_set_fifo_join(&c, PIO_FIFO_JOIN_TX);
+    sm_config_set_clkdiv_int_frac(&c, 1, 0);
+    pio_sm_init(pio, sm, offset, &c);
+}
+%}

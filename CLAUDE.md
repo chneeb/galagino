@@ -200,8 +200,13 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
   shelving was waiting on.
 
 **Status:** the RP2040-PiZero port is being started again on branch `rp2040-pizero` (from
-`galagino-dvi-olimex`), as its own folder with a new PIO DVI driver; `galagino_pizero` stays
-untouched. Until it works, for DVI on a TV with all six games use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
+`galagino-dvi-olimex`), as its own folder (`galagino_rp2040_pizero/`) with a new PIO DVI driver in
+`galagino_pico_common/pio_dvi/`; `galagino_pizero` stays untouched. **Driver verified
+2026-12-13:** `dvitest` shows a correct picture with HDMI audio on the user's monitor at 252,
+315, 360 and 384 MHz (1.30 V above 252), 0 late rows. Core 1 load 65 / 49 / 43 / 40%; the
+row encoder must stay in asm (`pio_dvi_enc.S`; the C loop overloaded core 1). Numbers in the
+plan. The mode lives in a watchdog scratch register, so a power cycle loses it: one build per
+clock. Next: Pac-Man end to end. Until it works, for DVI on a TV with all six games use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
 the PicoCalc port covers the handheld case.
 
 ## Conventions
