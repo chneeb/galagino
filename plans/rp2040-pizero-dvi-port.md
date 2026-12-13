@@ -128,8 +128,10 @@ x from it, for testing without a pad).
 read by PIO1 (`nes_pad.pio`; pins as pico-infonesPlus: clock/latch/data GP5/9/6 and GP10/11/12,
 powered from 3.3 V since the RP2040 isn't 5 V tolerant) and a NES Mini pad on I2C1 GP2/GP3 (copy
 of `galagino_pizero/pad.c`). All feed player 1 (the games are one-player in Galagino: no START2).
-First hardware test: only A/B responded, the rest didn't (pad not yet identified); the console
-line shows the raw readings for debugging.
+**The user's NES pad works (2026-12-13, at 5 V as in pico-infonesPlus)** once each bit is
+sampled while the clock is low, 4 us after the falling edge, as infonesPlus' `nespad` does: it
+drives the data line only then (sampling while the clock was high gave A alone). It sends 1s,
+not 0s, after its 8 buttons. The console line shows the raw readings.
 ---
 
 ## 0. Verdict first

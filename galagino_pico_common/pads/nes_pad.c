@@ -7,8 +7,10 @@
  * The first eight mean the same on both, so A/B (SNES: B/Y, A/X) fire.
  * An unplugged pad reads all 1s (the data pin pulls up): nothing held.
  *
- * Power the pad from 3.3 V: at 5 V its data line would drive the RP2040's
- * pins (not 5 V tolerant) above their supply. The 4021s work at 3.3 V.
+ * Power: pico-infonesPlus wires the pad to 5 V, and the user's pad works
+ * that way, though the RP2040's pins aren't 5 V tolerant (a 1-2.2 kohm
+ * resistor in series on the data line limits the current). A genuine 4021
+ * also runs from 3.3 V.
  */
 
 #include "nes_pad.h"

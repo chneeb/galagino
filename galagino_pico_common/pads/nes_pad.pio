@@ -2,9 +2,11 @@
 ; nes_pad.pio - original NES and SNES controllers (4021 shift registers)
 ;
 ; One reading per word written to the TX FIFO: latch for 12 us, then 16
-; bits, sampled while the clock is high, each shifted on a rising edge.
-; An NES pad sends its 8 buttons, then 0s; an SNES pad 12 buttons, then
-; 1s. Active low. 1 cycle = 1 us. set = latch, side-set = clock (idle
+; clock pulses (low 6 us, high 6 us), each bit sampled while the clock is
+; low, 4 us after the falling edge, as pico-infonesPlus' nespad does: some
+; pads (clones) drive the data line only then. The pad shifts on the rising
+; edge. An NES pad sends its 8 buttons, then 0s; an SNES pad 12 buttons,
+; then 1s. Active low. 1 cycle = 1 us. set = latch, side-set = clock (idle
 ; high), in = data.
 ;
 .program nes_pad
@@ -16,8 +18,8 @@
     set pins, 0       side 1 [5]
     set x, 15         side 1
 bit:
-    in pins, 1        side 1 [1]    ; data valid while the clock is high
-    nop               side 0 [2]
-    jmp x-- bit       side 1 [1]    ; rising edge: the next bit
+    nop               side 0 [3]
+    in pins, 1        side 0 [1]    ; sampled 4 us after the falling edge
+    jmp x-- bit       side 1 [5]    ; rising edge: the next bit
     push              side 1
 .wrap
