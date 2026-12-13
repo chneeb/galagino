@@ -25,9 +25,9 @@
  *
  * Input: USB gamepads and keyboards on the native USB port (TinyUSB host,
  * ../galagino_pico_common/usb_host), up to two original NES or SNES pads
- * (PIO1; pins as pico-infonesPlus: clock / latch / data GP5 / GP9 / GP6 and
- * GP10 / GP11 / GP12, power from 3.3 V) and a NES Classic Mini pad on I2C1
- * (SDA GP2, SCL GP3), all at once (../galagino_pico_common/pads). Console
+ * (PIO1; pins as pico-infonesPlus: clock / latch / data GP5 / GP9 / GP6
+ * and GP10 / GP11 / GP12, 5 V as there, see nes_pad.c) and a NES Classic
+ * Mini pad on I2C1 (SDA GP2, SCL GP3), all at once (../galagino_pico_common/pads). Console
  * on UART0 (GP0/GP1). The GALAGINO_CONSOLE build has the console on USB instead and takes keys
  * from it: w a s d, space = fire, 1 = start, 5 = coin, x = back to menu.
  */
