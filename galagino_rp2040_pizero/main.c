@@ -30,6 +30,10 @@
  * Mini pad on I2C1 (SDA GP2, SCL GP3), all at once (../galagino_pico_common/pads). Console
  * on UART0 (GP0/GP1). The GALAGINO_CONSOLE build has the console on USB instead and takes keys
  * from it: w a s d, space = fire, 1 = start, 5 = coin, x = back to menu.
+ *
+ * Select+Start (Esc on a keyboard) held for a second in a game returns to
+ * the menu; pressed again in the menu, it exits to uf2loader's SD card menu
+ * (if installed; otherwise Galagino just restarts).
  */
 
 #include <stdio.h>
@@ -37,6 +41,7 @@
 
 #include "pico/stdlib.h"
 #include "hardware/clocks.h"
+#include "hardware/watchdog.h"
 
 #include "Z80.h"      // also pulls in config.h (ours) and emulation.h
 #include "galagino_core.h"
@@ -257,6 +262,42 @@ unsigned char platform_buttons(void) {
 }
 #endif
 
+/* -------------------------------- uf2loader ------------------------------- */
+
+#ifndef SINGLE_MACHINE
+// uf2loader (github.com/pelrun/uf2loader) takes a boot command from the
+// watchdog scratch registers: magic in scratch[0], mode in scratch[1],
+// argument in scratch[2]; mode 1 starts its SD card menu. Without uf2loader
+// nothing reads them and the reboot restarts Galagino. (As the PicoCalc port.)
+#define UF2LOADER_MAGIC    0xe98cc638u
+#define UF2LOADER_BOOT_SD  1u
+
+static void exit_to_uf2loader(void) {
+  printf("exit: to uf2loader\n");
+  sleep_ms(20);
+  watchdog_hw->scratch[1] = UF2LOADER_BOOT_SD;
+  watchdog_hw->scratch[2] = 0;
+  watchdog_hw->scratch[0] = UF2LOADER_MAGIC;
+  watchdog_reboot(0, 0, 0);   // pc = 0 leaves scratch[0..3] untouched
+  while(1) tight_loop_contents();
+}
+
+// Select+Start (Esc on a keyboard) in the game menu. Holding them in a game
+// reboots into the menu, so a new press is needed: they must first be seen
+// up in the menu for half a second.
+static void menu_exit_check(void) {
+  static int up_frames = 0;
+  if(machine != MCH_MENU) {
+    up_frames = 0;
+    return;
+  }
+  if(!(platform_buttons() & BUTTON_EXTRA)) {
+    if(up_frames < 30) up_frames++;
+  } else if(up_frames >= 30)
+    exit_to_uf2loader();
+}
+#endif
+
 /* --------------------------------- audio ---------------------------------- */
 
 // the core renders at 24 kHz (DK: 11765 Hz); resample to 44.1 kHz linearly
@@ -359,6 +400,9 @@ static void between_frames(void) {
 #endif
   nes_pad_poll();
   i2c_pad_poll();
+#ifndef SINGLE_MACHINE
+  menu_exit_check();
+#endif
   audio_fill();
   print_stats();
 }
