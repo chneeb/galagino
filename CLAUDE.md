@@ -102,20 +102,33 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
 
 - `plans/rp2350-port.md` — **ClockworkPi PicoCalc** (Pico 2 / RP2350, built-in 320×320 SPI panel).
   This is the preferred target.
-- `plans/rp2040-pizero-dvi-port.md` — Waveshare RP2040-PiZero with DVI/HDMI, reusing
-  `pico_lib` from `~/Source/pico-infonesPlus`
+- `plans/rp2040-pizero-dvi-port.md` — Waveshare RP2040-PiZero with DVI/HDMI; reassessed
+  2026-12-13 (section at the top): own PIO driver after PicoGameDos, benchmark results
 - `plans/invaders-arkanoid.md` — assessment (not started) of adding Space Invaders (small: 8080 on
   the Z80 core, bitmap video, sound samples missing) or Arkanoid (68705 MCU; bootleg set avoids it)
 
 **Findings worth not re-deriving:**
 
-- On **RP2040 + libdvi, sysclk is pinned at 252 MHz** — `pico_lib/dvi/timing.cpp` derives the
-  TMDS bit clock from `clk_sys` and 640×480p60 needs exactly 10× the 25.2 MHz pixel clock.
-  No overclock headroom is available for emulation.
-- **Core 1 is fully consumed by TMDS encoding** on RP2040 (no HSTX), so core 0 must do both
-  emulation and rendering — the work the ESP32 splits across two cores, on a slower-IPC M0+.
-  Conclusion: **Pac-Man is plausible, the other five games are not.** This is DVI-specific:
-  with an SPI TFT both RP2040 cores are free (see "Why not other boards" in `plans/rp2350-port.md`).
+- **The 252 MHz DVI clock lock is not real** (corrected 2026-12-13). PIO DVI needs clk_sys =
+  10× the pixel clock, but the pixel clock can rise if the extra pixels go into the horizontal
+  blanking: PicoGameDos' `boards/pizero` runs 640×480 at 59.95 Hz with **384 MHz** (38.4 MHz pixel
+  clock, 1220 pixels a line, porches 192/146/242, same 31.47 kHz line rate) on the user's
+  RP2350-PiZero and monitor. pico_lib takes the porches from its `Timing` and computes CTS from
+  clk_sys, so this would be a small change. Not applied to `galagino_pizero` (user's choice).
+  Non-standard pixel clocks may upset some TVs: keep 252 as an option.
+- **RP2040 benchmark (2026-12-13, `galagino_rp2040_bench/`, one generic RP2040, flash clk_sys/4,
+  attract mode, 30 s warm-up):** the M0+ is only ~1.0–1.6× slower than the RP2350's M33 on the
+  emulation, not 2×. Emulation max per frame at 252 / 315 / 360 MHz: Galaga 11.6 / 9.2 / 8.1 ms,
+  Digdug 12.2 / 9.8 / 8.5, the rest ≤ 7.7 at 252. The chip ran 360 MHz at 1.30 V. Drawing at 360:
+  Digdug 5.1 (max 6.1), others ≤ 2.9; a naive RGB565 → 8-bit LUT conversion of the 224×288 frame
+  costs 5.9 / 4.7 / 4.1 ms. Table in `plans/rp2040-pizero-dvi-port.md`.
+- **Core 1 is not fully consumed by TMDS encoding** (the old claim). pico_lib's RP2040-style
+  interpolator encoder used 35% of core 1 on the RP2350 with line doubling. A PicoGameDos-style
+  driver (DMA block lists, margins as one repeated black word, each source row encoded once,
+  doubled pixels from per-lane pair tables) should need ~15–20%.
+  Conclusion now: **an RP2040-PiZero port with all six games at 60 Hz looks realistic at
+  315–360 MHz**, with core 0 emulating and core 1 drawing + scan-out (the ESP32's split). At
+  252 MHz Digdug would need 30 Hz video.
 - **The RP2350's M33 has no MVE/Helium** (DSP extension only) and **no I-cache** (16 KB XIP cache).
   The SPI panel clock, not the MCU, caps video at 30 Hz on a 40 MHz panel.
 - **PicoCalc display:** drive it the shapones way (`~/Source/shapones/samples/v3/picocalc.cpp`):
@@ -163,13 +176,18 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
   `objdump -D -j .data` and look for `*_veneer` calls from core 1 functions.
 - **Force-include trick:** each board's config (`galagino_picocalc/picocalc_config.h`, `galagino_pizero/pizero_config.h`) defines `_CONFIG_H_`, so the CYD
   `galagino/config.h` becomes a no-op even though upstream includes it with quotes.
-- RP2040's **16 KB XIP cache** thrashes against random Z80 opcode fetches from flash;
-  copying the active ROM into SRAM is the main mitigation.
-- **USB gamepads do not work alongside DVI on RP2040-PiZero** — libdvi owns PIO0 and PIO-USB
-  needs a whole PIO block (`pico_shared/BoardConfigs.cmake:183`).
+- RP2040's **16 KB XIP cache** (same size as the RP2350's): the benchmark ran everything from
+  flash and still fits; copying the active ROM into SRAM is extra headroom, not a must.
+- **All six games' colours fit 8 bits per pixel losslessly** (`romconv/cmapconv.py`): Pac-Man,
+  Galaga, Frogger bbgggrrr, DK rrrgggbb, 1942 a 256-entry 4-4-4 PROM. A 4 KB RGB444 → index table
+  per game keeps them distinct (3-bit levels stay distinct in 4 bits).
+- **USB on the RP2040-PiZero:** libdvi owning PIO0 blocked PIO-USB, but the plan is the native
+  USB port (TinyUSB host), as `galagino_pizero` does. The native controller has its own 48 MHz
+  PLL, so the system clock doesn't matter. PIO-USB would need a multiple of 12 MHz (315 isn't).
+  Whether the RP2040-PiZero powers VBUS on that port is untested.
 - RP2350-PiZero **cannot use HSTX**: its TMDS pins are GPIO 32–38 (`pico_shared/dvi_configs.h:32`),
-  outside HSTX's GPIO 12–19. It runs the same PIO libdvi path as the RP2040 (252 MHz pinned,
-  core 1 busy with TMDS). Its gains are only the M33 core 0, 520 KB SRAM and a third PIO
+  outside HSTX's GPIO 12–19. It runs the same PIO libdvi path as the RP2040 (252 MHz in
+  `galagino_pizero`, 384 possible, see above). Its gains are only the M33 core 0, 520 KB SRAM and a third PIO
   (so PIO-USB works alongside DVI).
 - **RP2350-PiZero on a TV is SETTLED as a hardware problem, not a software one.** The board
   doesn't route 5 V to HDMI pin 18 (source-present), and many TVs stay dark without it. It also
@@ -181,8 +199,9 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
   `tinyagi_dvi_rp2040` target runs on RP2040 hardware. That answers the open question the
   shelving was waiting on.
 
-**Status:** the RP2040-PiZero DVI plan stays shelved (roughly Pac-Man only). For DVI on a TV with all
-six games, use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
+**Status:** the RP2040-PiZero port is being started again on branch `rp2040-pizero` (from
+`galagino-dvi-olimex`), as its own folder with a new PIO DVI driver; `galagino_pizero` stays
+untouched. Until it works, for DVI on a TV with all six games use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
 the PicoCalc port covers the handheld case.
 
 ## Conventions

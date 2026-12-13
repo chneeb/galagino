@@ -1,10 +1,74 @@
 # Galagino → Waveshare RP2040-PiZero (DVI) Port Plan
 
 **Target board:** Waveshare RP2040-PiZero (RP2040, 264 KB SRAM, 16 MB flash, HDMI/DVI connector)
-**Video/audio library:** `pico_lib/dvi` (libdvi fork) from `~/Source/pico-infonesPlus`
+**Video/audio library:** ~~`pico_lib/dvi`~~ a new PIO driver after PicoGameDos' `boards/pizero/lcd.c` (see the reassessment)
 **SDK:** `~/Source/pico-sdk`
-**Status:** Shelved (RP2040 limits it to roughly Pac-Man). DVI with all six games is done instead on
-RP2350: `galagino_pizero/` (PIO DVI) and `galagino_dvi/` (HSTX, DVI board / Olimex RP2040-PICO-PC).
+**Status (2026-12-13):** restarted on branch `rp2040-pizero`. The original verdict below (sections 0–11,
+"Pac-Man only") is superseded by the reassessment and benchmark that follow; its RAM, audio and
+build notes still apply where they don't conflict.
+
+---
+
+## Reassessment (2026-12-13)
+
+Two of the three reasons for "Pac-Man only" were wrong:
+
+1. **"Sysclk is locked to 252 MHz."** Only the *standard* 640×480p60 needs it. PIO DVI needs
+   clk_sys = 10× the pixel clock, and the pixel clock may rise if the extra pixels go into the
+   horizontal blanking at an unchanged line rate. PicoGameDos runs the RP2350-PiZero at 384 MHz this
+   way (1220 pixels a line, porches 192/146/242, 59.95 Hz, VIC 0). The same works on the RP2040:
+   315 MHz (1000 a line) or 360 MHz (1144 a line), as PicoGameDos' `board.h` lists. Some TVs may
+   refuse a non-standard pixel clock; keep 252 as a build option.
+2. **"Core 1 is fully consumed by TMDS encoding."** pico_lib's interpolator encoder used 35% of a
+   core on the RP2350 with line doubling. PicoGameDos' driver encodes far less: DMA block lists
+   send porches, syncs and black margins as one repeated word each (no buffers), each source row
+   is encoded once even when shown on two lines, and a horizontally doubled pixel is a pair of
+   TMDS symbols from a per-lane table (even then odd value, DC balanced). Estimate ~15–20% of
+   core 1 for WIDE (448×432).
+3. **"Core 0 is too slow"** was the open question. Measured below: it isn't.
+
+### Benchmark (`galagino_rp2040_bench/`)
+
+Headless firmware: each machine at each clock in its own boot (results kept across watchdog
+reboots), attract mode, no input, 30 s warm-up, then 1200 frames. Everything runs from flash
+(clk_sys/4); nothing copied to SRAM. One generic RP2040; it ran 360 MHz at 1.30 V.
+Times in ms per frame, average / maximum. 60 Hz = 16.7 ms.
+
+| Machine | emu @252 | emu @315 | emu @360 | draw @360 | conv @360 | snd @360 |
+|---|---|---|---|---|---|---|
+| Pac-Man | 4.4 / 4.7 | 3.6 / 3.7 | 3.1 / 3.3 | 2.7 / 2.8 | 4.1 | 0.1 |
+| Galaga | 11.0 / 11.6 | 8.8 / 9.2 | 7.7 / 8.1 | 1.0 / 1.2 | 4.1 | 0.1 |
+| Donkey Kong | 6.3 / 7.7 | 5.0 / 6.1 | 4.4 / 5.4 | 1.2 / 2.0 | 4.1 | 0.1 |
+| Frogger | 4.1 / 4.2 | 3.3 / 3.4 | 2.8 / 2.9 | 2.3 / 2.3 | 4.1 | 0.2 |
+| Digdug | 11.1 / 12.2 | 8.9 / 9.8 | 7.8 / 8.5 | 5.1 / 6.1 | 4.1 | 0.1 |
+| 1942 | 4.6 / 5.7 | 3.7 / 4.5 | 3.2 / 4.0 | 2.9 / 3.2 | 4.1 | 0.4 |
+
+`draw` = `core_prepare_frame()` + 36 rows; `conv` = naive C RGB565 → 8-bit through a 4 KB RGB444
+table, whole frame (5.9 ms at 252, 4.7 at 315). Compared with the RP2350 the M0+ is ~1.0–1.6×
+slower on the emulation (Digdug 11.1 vs 7.7 ms, Pac-Man 4.4 vs 2.7 at 252), not the 2× assumed.
+DK and 1942 flag `game_started` on their first frame, hence the warm-up.
+
+### Design
+
+- **Core 0:** emulation only. Worst frame 12.2 ms at 252 MHz: fits 60 Hz at any of the clocks.
+- **Core 1:** tile-row drawing (as the ESP32's video task, while core 0 emulates the next frame),
+  colour conversion, and the scan-out interrupts. Digdug at 360: draw 5.1 + conv 4.1 + encode
+  ~2–3 ≈ 12 ms, fits; at 252 it doesn't (→ 30 Hz video for Digdug).
+- **Pixels:** 8 bits per pixel, lossless for all six games (palettes are 3-3-2 or a 256-entry
+  4-4-4 PROM; a per-game RGB444 → index table keeps every colour distinct). Two 224×288 buffers =
+  129 KB. Alternative that saves the RAM and the conversion pass: encode straight from a small
+  ring of RGB565 tile rows with per-channel pair tables (32/64/32 entries), rows rendered just
+  in time.
+- **Layouts:** WIDE (448×432) and DOUBLE (374×480) have doubled pixels and work with table
+  encoding; ASPECT (1.5× horizontally) would need real per-pixel TMDS encoding: dropped.
+- **Driver:** port of PicoGameDos' `boards/pizero/lcd.c` + `tmds.pio` + `boards/dvi/hdmi.c`: 3 PIO0
+  state machines, clock lane from PWM, everything core 1 touches in RAM. Written chip-neutral in
+  `galagino_pico_common/` so the RP2350-PiZero could move to it later (not planned now).
+- **Input:** native USB port as TinyUSB host (own 48 MHz PLL; independent of clk_sys), plus the
+  I2C NES pad. VBUS on the RP2040-PiZero's native port untested.
+- **Next steps:** (1) the driver alone with a test picture and HDMI audio on the RP2040-PiZero at
+  252, then 315/360, measuring core 1 load and late rows; (2) Pac-Man end to end; (3) the other
+  five, ROM-to-SRAM copy only if needed.
 
 ---
 
