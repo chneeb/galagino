@@ -56,8 +56,13 @@ void pio_dvi_set_rows(const uint8_t *(*row)(int y), void (*frame)(void));
 // Called on core 1 whenever the interrupts let it (e.g. drawing). RAM only.
 void pio_dvi_set_idle(void (*idle)(void));
 
-// 256 colours, RGB 0-255; takes effect at the next frame (core 0).
+// 256 colours, RGB 0-255; takes effect at the next frame.
 void pio_dvi_set_palette(const uint8_t rgb[256][3]);
+
+// One colour, at once (after a pending set_palette took effect): only for an
+// index no row being shown uses yet, e.g. one assigned to a colour just
+// met. Call from the core that draws, not from the row or frame function.
+void pio_dvi_set_colour(int i, uint8_t r, uint8_t g, uint8_t b);
 
 uint32_t pio_dvi_frame(void);     // frames sent so far
 

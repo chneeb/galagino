@@ -3,7 +3,7 @@
 **Target board:** Waveshare RP2040-PiZero (RP2040, 264 KB SRAM, 16 MB flash, HDMI/DVI connector)
 **Video/audio library:** ~~`pico_lib/dvi`~~ a new PIO driver after PicoGameDos' `boards/pizero/lcd.c` (see the reassessment)
 **SDK:** `~/Source/pico-sdk`
-**Status (2026-12-13):** restarted on branch `rp2040-pizero`; the PIO DVI driver works at 252–384 MHz. The original verdict below (sections 0–11,
+**Status (2026-12-13):** restarted on branch `rp2040-pizero`; the PIO DVI driver works at 252–384 MHz, all six games run at 60 Hz, Pac-Man verified on hardware. The original verdict below (sections 0–11,
 "Pac-Man only") is superseded by the reassessment and benchmark that follow; its RAM, audio and
 build notes still apply where they don't conflict.
 
@@ -66,8 +66,9 @@ DK and 1942 flag `game_started` on their first frame, hence the warm-up.
   `galagino_pico_common/` so the RP2350-PiZero could move to it later (not planned now).
 - **Input:** native USB port as TinyUSB host (own 48 MHz PLL; independent of clk_sys), plus the
   I2C NES pad. VBUS on the RP2040-PiZero's native port untested.
-- **Next steps:** ~~(1) the driver alone with a test picture and HDMI audio~~ done, see below;
-  (2) Pac-Man end to end; (3) the other five, ROM-to-SRAM copy only if needed.
+- **Next steps:** ~~(1) the driver alone with a test picture and HDMI audio~~ done;
+  ~~(2) Pac-Man end to end~~ done, and all six at 60 Hz (see below); next: test the other five
+  on hardware, the slow menu, layouts.
 
 ### Driver bring-up (2026-12-13, `galagino_rp2040_pizero/dvitest`)
 
@@ -93,6 +94,35 @@ frame) for drawing plus conversion. Digdug needs ~9–10 ms, so it's tight. The 
 packet IRQ are the next things to optimize if needed (e.g. precomputed block lists).
 dvitest is built once per power-on mode (`dvitest`, `dvitest_315`, `_360`, `_384`); console keys
 1–4 switch until the next power cycle.
+
+### The game (2026-12-13, `galagino_rp2040_pizero/main.c`)
+
+Core 0 emulates, renders the sound and serves USB; core 1 runs the scan-out interrupts and, in
+the driver's idle function, draws the latest emulated frame (sprites, 36 tile rows in RGB565,
+each converted to 8-bit indices) into one of two frame buffers while core 0 emulates the next.
+A late frame is shown a frame later. Colours: a 32 KB table indexed by the RGB565 pixel without
+blue's lowest bit (all game colours stay distinct); a game's colours get palette indices as they
+first appear (`pio_dvi_set_colour`); the menu uses RGB332. The conversion is Thumb-1 asm
+(`convert.S`, ~13 cycles a pixel): GCC's C took 11.6 ms a frame and Pac-Man only made 30 Hz.
+
+**Hardware (2026-12-13): Pac-Man works on the user's monitor with sound and a USB gamepad on the
+native USB-C port** (so the port powers VBUS). Attract mode at 360 MHz, all six at 60 Hz with 0
+late rows / missed packets / audio underruns (console build, ms, avg / max; draw includes the
+43% of core 1 the interrupts take):
+
+| Machine | emu | draw | colours |
+|---|---|---|---|
+| Pac-Man | 3.3 / 3.6 | 10.5 / 11.3 | 11 |
+| Galaga | 8.6 / 9.3 | 6.8 / 7.6 | 73 |
+| Donkey Kong | 6.2 / 7.2 | 5.9 / 6.1 | 15 |
+| Frogger | 3.0 / 3.2 | 9.2 / 9.6 | 8 |
+| Digdug | 8.0 / 8.2 | 14.1 / 14.5 | 19 |
+| 1942 | 3.4 / 4.2 | 11.5 / 12.9 | 38 |
+
+The menu draws at only ~23 Hz: `render_logo()` (shared `galagino_core.c`) walks each RLE logo
+from its start for every tile row. Builds: `galagino_rp2040_pizero` (USB host input, console on
+UART0 GP0/GP1) and `galagino_rp2040_pizero_console` (console on USB, keys w/a/s/d, space, 1, 5,
+x from it, for testing without a pad).
 ---
 
 ## 0. Verdict first

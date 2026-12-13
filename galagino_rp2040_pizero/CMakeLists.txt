@@ -1,8 +1,17 @@
 cmake_minimum_required(VERSION 3.13)
 
 # Galagino for the Waveshare RP2040-PiZero (HDMI from PIO).
-# Step 1: dvitest, the PIO DVI driver alone (../galagino_pico_common/pio_dvi)
-# with a test picture and a tone over HDMI.
+#
+#   galagino_rp2040_pizero          the game: USB pads/keyboards on the native
+#                                   USB port, console on UART0 (GP0/GP1)
+#   galagino_rp2040_pizero_console  the game with the console on USB and keys
+#                                   from it (no USB pads), for testing
+#   dvitest[_315|_360|_384]         the PIO DVI driver alone
+#                                   (../galagino_pico_common/pio_dvi): a test
+#                                   picture and a tone over HDMI
+#
+# GALAGINO_DVI_MODE picks the clock: 252 (standard 640x480p60), 315, 360 or
+# 384 MHz (same line rate, wider blanking; some TVs may refuse those).
 
 set(PICO_BOARD waveshare_rp2040_pizero CACHE STRING "Board type" FORCE)
 # flash at clk_sys / 4 (90 MHz at 360 MHz); the board's 2 would be far too fast
@@ -57,3 +66,55 @@ foreach(variant IN ITEMS "dvitest;0" "dvitest_315;1" "dvitest_360;2" "dvitest_38
   pico_enable_stdio_uart(${name} 0)
   pico_add_extra_outputs(${name})
 endforeach()
+
+# ─── the game ────────────────────────────────────────────────────────────
+
+set(GALAGINO_DVI_MODE "360" CACHE STRING "System clock in MHz: 252, 315, 360 or 384")
+set_property(CACHE GALAGINO_DVI_MODE PROPERTY STRINGS 252 315 360 384)
+set(GALAGINO ${CMAKE_CURRENT_LIST_DIR}/../galagino)
+
+# emulation.c calls a few Arduino/FreeRTOS functions; map them to the SDK.
+set_source_files_properties(${GALAGINO}/emulation.c PROPERTIES
+    COMPILE_OPTIONS "-include;${COMMON}/esp32_compat.h"
+)
+
+foreach(name galagino_rp2040_pizero galagino_rp2040_pizero_console)
+  add_executable(${name}
+      main.c
+      convert.S
+      ${COMMON}/galagino_core.c
+      ${GALAGINO}/Z80.c
+      ${GALAGINO}/i8048.c
+      ${GALAGINO}/emulation.c
+  )
+  target_include_directories(${name} PRIVATE
+      ${CMAKE_CURRENT_LIST_DIR}
+      ${COMMON}
+      ${GALAGINO}
+  )
+  # rp2040_pizero_config.h defines _CONFIG_H_, which turns the CYD config.h
+  # in ../galagino into a no-op wherever it is included.
+  target_compile_options(${name} PRIVATE
+      -include ${CMAKE_CURRENT_LIST_DIR}/rp2040_pizero_config.h
+      -O2
+  )
+  target_compile_definitions(${name} PRIVATE GALAGINO_DVI_MODE=PIO_DVI_${GALAGINO_DVI_MODE})
+  target_link_libraries(${name} PRIVATE pio_dvi pico_rand hardware_watchdog)
+  pico_add_extra_outputs(${name})
+endforeach()
+
+target_sources(galagino_rp2040_pizero PRIVATE
+    ${COMMON}/usb_host/usb_input.c
+    ${COMMON}/usb_host/hidparser/hidparser.c
+)
+target_include_directories(galagino_rp2040_pizero PRIVATE
+    ${COMMON}/usb_host   # tusb_config.h for the host stack
+)
+target_compile_definitions(galagino_rp2040_pizero PRIVATE CFG_TUSB_CONFIG_FILE="tusb_config.h")
+target_link_libraries(galagino_rp2040_pizero PRIVATE tinyusb_host)
+pico_enable_stdio_usb(galagino_rp2040_pizero 0)
+pico_enable_stdio_uart(galagino_rp2040_pizero 1)
+
+target_compile_definitions(galagino_rp2040_pizero_console PRIVATE GALAGINO_CONSOLE=1)
+pico_enable_stdio_usb(galagino_rp2040_pizero_console 1)
+pico_enable_stdio_uart(galagino_rp2040_pizero_console 0)

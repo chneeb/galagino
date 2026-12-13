@@ -206,7 +206,10 @@ then `romconv/conv.sh` (generated headers and `Z80*`/`Codes*` are untracked).
 315, 360 and 384 MHz (1.30 V above 252), 0 late rows. Core 1 load 65 / 49 / 43 / 40%; the
 row encoder must stay in asm (`pio_dvi_enc.S`; the C loop overloaded core 1). Numbers in the
 plan. The mode lives in a watchdog scratch register, so a power cycle loses it: one build per
-clock. Next: Pac-Man end to end. Until it works, for DVI on a TV with all six games use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
+clock. **Pac-Man works on the monitor with sound and a USB gamepad on the native port
+(2026-12-13)**; all six run at 60 Hz at 360 MHz (Digdug draw 14.1 of 16.7 ms). Core 0 emulates,
+core 1 draws in the driver's idle function; the RGB565 → 8-bit conversion must stay asm
+(`convert.S`; C made Pac-Man 30 Hz). Menu only ~23 Hz (shared `render_logo()` re-walks the RLE). Until it works, for DVI on a TV with all six games use `galagino_dvi/` on the Olimex RP2040-PICO-PC with a Pico 2 (HSTX, 5 V on HDMI);
 the PicoCalc port covers the handheld case.
 
 ## Conventions

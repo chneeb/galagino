@@ -441,7 +441,7 @@ static void __not_in_flash_func(core1_main)(void) {
   }
 }
 
-// ─── Core 0 ───────────────────────────────────────────────────────────────
+// ─── API (thread code, either core) ───────────────────────────────────────
 
 static void encode_palette(int set, const uint8_t rgb[256][3]) {
   for (int i = 0; i < 256; i++)
@@ -453,6 +453,12 @@ void pio_dvi_set_palette(const uint8_t rgb[256][3]) {
   encode_palette(!pal_cur, rgb);
   __dmb();
   pal_pending = true;   // the row interrupt switches in the bottom border
+}
+
+void pio_dvi_set_colour(int i, uint8_t r, uint8_t g, uint8_t b) {
+  while (pal_pending) tight_loop_contents();
+  const uint8_t c[3] = {b, g, r};
+  for (int l = 0; l < 3; l++) pal_tmds[0][i][l] = pal_tmds[1][i][l] = tmds_pair(c[l]);
 }
 
 void pio_dvi_set_rows(const uint8_t *(*row)(int y), void (*frame_cb)(void)) {
