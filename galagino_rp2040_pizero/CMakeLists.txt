@@ -83,6 +83,8 @@ foreach(name galagino_rp2040_pizero galagino_rp2040_pizero_console)
       main.c
       convert.S
       ${COMMON}/galagino_core.c
+      ${COMMON}/pads/nes_pad.c
+      ${COMMON}/pads/i2c_pad.c
       ${GALAGINO}/Z80.c
       ${GALAGINO}/i8048.c
       ${GALAGINO}/emulation.c
@@ -90,6 +92,7 @@ foreach(name galagino_rp2040_pizero galagino_rp2040_pizero_console)
   target_include_directories(${name} PRIVATE
       ${CMAKE_CURRENT_LIST_DIR}
       ${COMMON}
+      ${COMMON}/pads
       ${GALAGINO}
   )
   # rp2040_pizero_config.h defines _CONFIG_H_, which turns the CYD config.h
@@ -99,7 +102,8 @@ foreach(name galagino_rp2040_pizero galagino_rp2040_pizero_console)
       -O2
   )
   target_compile_definitions(${name} PRIVATE GALAGINO_DVI_MODE=PIO_DVI_${GALAGINO_DVI_MODE})
-  target_link_libraries(${name} PRIVATE pio_dvi pico_rand hardware_watchdog)
+  target_link_libraries(${name} PRIVATE pio_dvi pico_rand hardware_watchdog hardware_i2c)
+  pico_generate_pio_header(${name} ${COMMON}/pads/nes_pad.pio)
   pico_add_extra_outputs(${name})
 endforeach()
 

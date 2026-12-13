@@ -24,8 +24,11 @@
  * any colour, greyscale) uses a fixed RGB332 palette.
  *
  * Input: USB gamepads and keyboards on the native USB port (TinyUSB host,
- * ../galagino_pico_common/usb_host), console on UART0 (GP0/GP1). The
- * GALAGINO_CONSOLE build has the console on USB instead and takes keys
+ * ../galagino_pico_common/usb_host), up to two original NES or SNES pads
+ * (PIO1; pins as pico-infonesPlus: clock / latch / data GP5 / GP9 / GP6 and
+ * GP10 / GP11 / GP12, power from 3.3 V) and a NES Classic Mini pad on I2C1
+ * (SDA GP2, SCL GP3), all at once (../galagino_pico_common/pads). Console
+ * on UART0 (GP0/GP1). The GALAGINO_CONSOLE build has the console on USB instead and takes keys
  * from it: w a s d, space = fire, 1 = start, 5 = coin, x = back to menu.
  */
 
@@ -42,6 +45,8 @@
 #ifndef GALAGINO_CONSOLE
 #include "usb_input.h"
 #endif
+#include "nes_pad.h"
+#include "i2c_pad.h"
 
 #define W 224
 #define H 288
@@ -54,6 +59,16 @@
 // Waveshare RP2040-PiZero (uf2loader's boards/pizero.h): + pins of blue,
 // green, red and the clock; - is the next GPIO
 static const pio_dvi_pins_t pins = { 26, 24, 22, 28 };
+
+// original NES/SNES pads (pico-infonesPlus' pins) and the NES Mini pad
+#define NES_PAD1_CLK    5
+#define NES_PAD1_LATCH  9
+#define NES_PAD1_DATA   6
+#define NES_PAD2_CLK   10
+#define NES_PAD2_LATCH 11
+#define NES_PAD2_DATA  12
+#define I2C_PAD_SDA     2
+#define I2C_PAD_SCL     3
 
 #define AUDIO_VOLUME  40     // core samples are about +/- 512
 #define AUDIO_QUEUED  1600   // samples kept in the HDMI ring (36 ms)
@@ -234,11 +249,11 @@ unsigned char platform_buttons(void) {
   uint32_t now = time_us_32();
   for(int b=0;b<8;b++)
     if((int32_t)(key_until[b] - now) > 0) k |= (unsigned char)(1 << b);
-  return k;
+  return k | nes_pad_buttons() | i2c_pad_buttons();
 }
 #else
 unsigned char platform_buttons(void) {
-  return usb_input_buttons();
+  return usb_input_buttons() | nes_pad_buttons() | i2c_pad_buttons();
 }
 #endif
 
@@ -291,6 +306,8 @@ static void audio_fill(void) {
 
 static uint32_t emu_us_sum = 0, emu_us_max = 0, emu_frames = 0;
 
+static const char *const pad_names[3] = { "-", "NES", "SNES" };
+
 static void print_stats(void) {
   static uint32_t last = 0, last_frame = 0, last_restarts = 0, last_late = 0, last_missed = 0, last_dry = 0;
   uint32_t now = time_us_32();
@@ -304,8 +321,10 @@ static void print_stats(void) {
   uint32_t dn = draw_frames, dsum = draw_us_sum, dmax = draw_us_max;
   draw_frames = 0, draw_us_sum = 0, draw_us_max = 0;
 
+  const unsigned char *ir = i2c_pad_raw();
   printf("machine %d: %.1f fps shown of %.1f | emu avg %lu max %lu us | draw avg %lu max %lu us | "
-         "core1 irq %u%% | late rows %lu, missed %lu, restarts %lu | audio dry %lu | colours %d%s\n",
+         "core1 irq %u%% | late rows %lu, missed %lu, restarts %lu | audio dry %lu | colours %d%s | "
+         "pads %s %04x %s %04x, i2c %s %02x%02x%02x%02x%02x%02x%02x%02x, buttons %02x\n",
 #ifndef SINGLE_MACHINE
          machine,
 #else
@@ -317,7 +336,10 @@ static void print_stats(void) {
          (unsigned)(s.busy_us / (secs * 1e4f)),
          (unsigned long)(s.late_rows - last_late), (unsigned long)(s.missed - last_missed),
          (unsigned long)(s.restarts - last_restarts), (unsigned long)(dry - last_dry),
-         pal_machine > 0 ? pal_used : 256, colours_over ? " (over 256!)" : "");
+         pal_machine > 0 ? pal_used : 256, colours_over ? " (over 256!)" : "",
+         pad_names[nes_pad_type(0)], nes_pad_raw(0), pad_names[nes_pad_type(1)], nes_pad_raw(1),
+         i2c_pad_connected() ? "ok" : "none", ir[0], ir[1], ir[2], ir[3], ir[4], ir[5], ir[6], ir[7],
+         platform_buttons());
 
   last_frame = f, last_late = s.late_rows, last_missed = s.missed;
   last_restarts = s.restarts, last_dry = dry;
@@ -335,6 +357,8 @@ static void between_frames(void) {
 #else
   usb_input_task();
 #endif
+  nes_pad_poll();
+  i2c_pad_poll();
   audio_fill();
   print_stats();
 }
@@ -398,6 +422,9 @@ int main(void) {
 #ifndef GALAGINO_CONSOLE
   usb_input_init();
 #endif
+  nes_pad_init(pio1, NES_PAD1_CLK, NES_PAD1_LATCH, NES_PAD1_DATA);
+  nes_pad_init(pio1, NES_PAD2_CLK, NES_PAD2_LATCH, NES_PAD2_DATA);
+  i2c_pad_init(i2c1, I2C_PAD_SDA, I2C_PAD_SCL);
   last_dvi_frame = pio_dvi_frame();
 
   while(true)

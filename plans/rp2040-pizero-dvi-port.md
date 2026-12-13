@@ -123,6 +123,13 @@ The menu draws at only ~23 Hz: `render_logo()` (shared `galagino_core.c`) walks 
 from its start for every tile row. Builds: `galagino_rp2040_pizero` (USB host input, console on
 UART0 GP0/GP1) and `galagino_rp2040_pizero_console` (console on USB, keys w/a/s/d, space, 1, 5,
 x from it, for testing without a pad).
+
+**Pads (2026-12-13, `galagino_pico_common/pads/`):** besides USB, up to two original NES/SNES pads
+read by PIO1 (`nes_pad.pio`; pins as pico-infonesPlus: clock/latch/data GP5/9/6 and GP10/11/12,
+powered from 3.3 V since the RP2040 isn't 5 V tolerant) and a NES Mini pad on I2C1 GP2/GP3 (copy
+of `galagino_pizero/pad.c`). All feed player 1 (the games are one-player in Galagino: no START2).
+First hardware test: only A/B responded, the rest didn't (pad not yet identified); the console
+line shows the raw readings for debugging.
 ---
 
 ## 0. Verdict first
